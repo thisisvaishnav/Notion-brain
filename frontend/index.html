@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notion Chat — My Brain</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+
+  <!-- SCREEN 1: Setup -->
+  <div id="setup-screen" class="screen active">
+    <div class="setup-card">
+      <div class="logo">
+        <div class="logo-icon">🧠</div>
+        <h1>My Brain</h1>
+        <p class="logo-sub">Chat with your Notion workspace</p>
+      </div>
+
+      <form id="setup-form" class="setup-form">
+        <div class="field-group">
+          <label for="notion-token">Notion Integration Token</label>
+          <div class="input-wrapper">
+            <span class="input-icon">🔗</span>
+            <input type="password" id="notion-token" placeholder="ntn_xxxxxxxxxxxxxxxxxxxx" autocomplete="off"
+              required />
+          </div>
+          <small>Get it from <a href="https://www.notion.so/my-integrations"
+              target="_blank">notion.so/my-integrations</a></small>
+        </div>
+
+        <div class="field-group">
+          <label>AI Provider</label>
+          <div class="provider-toggle">
+            <button type="button" class="provider-btn active" id="btn-anthropic" onclick="setProvider('anthropic')">
+              ✨ Anthropic
+            </button>
+            <button type="button" class="provider-btn" id="btn-openai" onclick="setProvider('openai')">
+              🤖 OpenAI
+            </button>
+            <button type="button" class="provider-btn" id="btn-gemini" onclick="setProvider('gemini')">
+              💎 Gemini
+            </button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="api-key" id="api-key-label">Anthropic API Key</label>
+          <div class="input-wrapper">
+            <span class="input-icon">🔑</span>
+            <input type="password" id="api-key" placeholder="sk-ant-xxxxxxxxxxxxxxxxxxxx" autocomplete="off" required />
+          </div>
+          <small id="api-key-hint">Get it from <a href="https://console.anthropic.com"
+              target="_blank">console.anthropic.com</a></small>
+        </div>
+
+        <button type="submit" class="connect-btn" id="connect-btn">
+          <span class="btn-text">Connect to Notion</span>
+          <span class="btn-spinner hidden">⏳</span>
+        </button>
+
+        <p id="setup-error" class="error-msg hidden"></p>
+      </form>
+
+      <div class="features">
+        <div class="feature"><span>📋</span> List all your notes</div>
+        <div class="feature"><span>📖</span> Read any page</div>
+        <div class="feature"><span>✍️</span> Append content</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: Chat -->
+  <div id="chat-screen" class="screen">
+    <header class="chat-header">
+      <div class="chat-header-left">
+        <div class="avatar">🧠</div>
+        <div>
+          <div class="header-title">My Brain</div>
+          <div class="header-sub" id="workspace-label">Connected to Notion</div>
+        </div>
+      </div>
+      <button class="disconnect-btn" id="disconnect-btn" title="Disconnect">⏏ Disconnect</button>
+    </header>
+
+    <div class="messages-container" id="messages">
+      <div class="welcome-msg">
+        <div class="welcome-icon">👋</div>
+        <div class="welcome-text">
+          <strong>Hey! I'm connected to your Notion workspace.</strong><br>
+          Ask me anything — I can list, read, or update your notes.
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-input-area">
+      <div class="suggestions" id="suggestions">
+        <button class="suggestion-chip" onclick="sendSuggestion('List all my notes')">📋 List my notes</button>
+        <button class="suggestion-chip" onclick="sendSuggestion('What notes do I have?')">🔍 What notes do I
+          have?</button>
+      </div>
+      <form id="chat-form" class="chat-form">
+        <textarea id="message-input" placeholder="Ask about your notes..." rows="1" required></textarea>
+        <button type="submit" class="send-btn" id="send-btn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M22 2L11 13M22 2L15 22L11 13L2 9L22 2Z" />
+          </svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>

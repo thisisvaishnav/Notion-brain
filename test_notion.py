@@ -2,8 +2,6 @@ import os
 import sys
 from dotenv import load_dotenv
 
-# Test script for notion API
-# Loads NOTION_API_KEY from .env file automatically
 load_dotenv()
 
 NOTION_API_KEY = os.environ.get("NOTION_API_KEY")

@@ -1,6 +1,7 @@
 import os
 from dotenv import load_dotenv
 from notion_client import Client
+from notion_client.helpers import iterate_paginated_api
 
 load_dotenv()  # Loads variables from .env file automatically
 
@@ -24,10 +25,11 @@ def get_page_title(page):
 
 def find_page_by_title(title: str):
     """Finds a page ID by its title among exactly matching pages shared with the integration."""
-    results = notion.search(
+    results = iterate_paginated_api(
+        notion.search,
         query=title,
         filter={"value": "page", "property": "object"}
-    ).get("results", [])
+    )
     
     for page in results:
         if get_page_title(page).strip().lower() == title.strip().lower():
@@ -36,9 +38,10 @@ def find_page_by_title(title: str):
 
 def list_notes():
     """Returns a list of titles for all pages the integration has access to."""
-    results = notion.search(
+    results = iterate_paginated_api(
+        notion.search,
         filter={"value": "page", "property": "object"}
-    ).get("results", [])
+    )
     
     titles = []
     for page in results:
@@ -74,7 +77,7 @@ def read_note(title: str):
     page_id = page["id"]
     
     # We need to fetch the blocks (children) of the page
-    blocks = notion.blocks.children.list(block_id=page_id).get("results", [])
+    blocks = list(iterate_paginated_api(notion.blocks.children.list, block_id=page_id))
     
     content = extract_text_from_blocks(blocks)
     return content if content else "(Empty Note)"

@@ -2,8 +2,12 @@
 Token-aware Notion service functions.
 Accepts a notion_token per call, so multiple users can use the app independently.
 """
+from collections.abc import Iterable
+
 from notion_client import Client
 from notion_client.helpers import iterate_paginated_api
+
+from app.notion_blocks import iter_note_blocks
 
 
 def get_page_title(page) -> str:
@@ -45,7 +49,7 @@ def list_notes(notion_token: str) -> list[str]:
     return sorted(list(set(titles)))
 
 
-def extract_text_from_blocks(blocks: list) -> str:
+def extract_text_from_blocks(blocks: Iterable[dict]) -> str:
     """Extracts readable text content from Notion blocks."""
     text_content = []
     for block in blocks:
@@ -67,7 +71,7 @@ def read_note(notion_token: str, title: str) -> str | None:
     if not page:
         return None
     page_id = page["id"]
-    blocks = list(iterate_paginated_api(notion.blocks.children.list, block_id=page_id))
+    blocks = iter_note_blocks(notion, page_id)
     content = extract_text_from_blocks(blocks)
     return content if content else "(Empty page)"
 

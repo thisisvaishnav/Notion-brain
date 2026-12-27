@@ -16,8 +16,11 @@ def page(page_id, title):
     }
 
 
-def block(text):
-    return {"type": "paragraph", "paragraph": {"rich_text": [{"plain_text": text}]}}
+def block(text, block_id=None, has_children=False, block_type="paragraph"):
+    return {
+        "id": block_id, "type": block_type, "has_children": has_children,
+        block_type: {"rich_text": [{"plain_text": text}]},
+    }
 
 
 def response(results, next_cursor=None):
@@ -74,6 +77,33 @@ class NotionPaginationTests(unittest.TestCase):
                 )
                 self.assertTrue(all(call.kwargs["block_id"] == "2"
                                     for call in self.client.blocks.children.list.call_args_list))
+
+    def test_nested_blocks_are_read_in_order_across_pages(self):
+        for _, read_note, _ in self.implementations():
+            with self.subTest(read_note=read_note):
+                self.client.reset_mock()
+                self.client.search.side_effect = [response([page("note", "Note")])]
+                pages = {
+                    ("note", None): response(
+                        [block("parent", "parent-id", True), block("sibling"),
+                         block("other note", "separate", True, "child_page")], "root-2"
+                    ),
+                    ("parent-id", None): response([block("child", "child-id", True)], "nested-2"),
+                    ("child-id", None): response([block("grandchild")]),
+                    ("parent-id", "nested-2"): response([block("last child")]),
+                    ("note", "root-2"): response([block("last root")]),
+                }
+                self.client.blocks.children.list.side_effect = (
+                    lambda block_id, start_cursor: pages[block_id, start_cursor]
+                )
+                self.assertEqual(
+                    read_note("Note"),
+                    "parent\nchild\ngrandchild\nlast child\nsibling\nother note\nlast root",
+                )
+                self.assertEqual(
+                    [call.kwargs["block_id"] for call in self.client.blocks.children.list.call_args_list],
+                    ["note", "parent-id", "child-id", "parent-id", "note"],
+                )
 
     def test_append_finds_page_on_later_search_result(self):
         for _, _, append_to_note in self.implementations():

@@ -1,0 +1,91 @@
+"""Regression tests against mocked Notion responses; no external credentials needed."""
+import os
+import unittest
+from unittest.mock import Mock, patch
+
+from app import notion_tools
+
+with patch.dict(os.environ, {"NOTION_API_KEY": "test-token"}), patch("notion_client.Client"):
+    import notion_service
+
+
+def page(page_id, title):
+    return {
+        "id": page_id,
+        "properties": {"Name": {"type": "title", "title": [{"plain_text": title}]}},
+    }
+
+
+def block(text):
+    return {"type": "paragraph", "paragraph": {"rich_text": [{"plain_text": text}]}}
+
+
+def response(results, next_cursor=None):
+    return {"results": results, "has_more": next_cursor is not None, "next_cursor": next_cursor}
+
+
+class NotionPaginationTests(unittest.TestCase):
+    def setUp(self):
+        self.client = Mock()
+        self.patch_app = patch.object(notion_tools, "Client", return_value=self.client)
+        self.patch_service = patch.object(notion_service, "notion", self.client)
+        self.patch_app.start()
+        self.patch_service.start()
+        self.addCleanup(self.patch_app.stop)
+        self.addCleanup(self.patch_service.stop)
+
+    def implementations(self):
+        """Exercise both the FastAPI tool functions and the MCP service functions."""
+        return (
+            (
+                lambda: notion_tools.list_notes("test-token"),
+                lambda title: notion_tools.read_note("test-token", title),
+                lambda title, text: notion_tools.append_to_note("test-token", title, text),
+            ),
+            (notion_service.list_notes, notion_service.read_note, notion_service.append_to_note),
+        )
+
+    def test_list_notes_includes_all_search_pages(self):
+        for list_notes, _, _ in self.implementations():
+            with self.subTest(list_notes=list_notes):
+                self.client.reset_mock()
+                self.client.search.side_effect = [
+                    response([page("1", "Beta")], "page-2"),
+                    response([page("2", "Alpha"), page("3", "Beta")]),
+                ]
+                self.assertEqual(list_notes(), ["Alpha", "Beta"])
+                self.assertEqual(self.client.search.call_args_list[1].kwargs["start_cursor"], "page-2")
+
+    def test_read_matches_later_search_result_and_reads_all_block_pages(self):
+        for _, read_note, _ in self.implementations():
+            with self.subTest(read_note=read_note):
+                self.client.reset_mock()
+                self.client.search.side_effect = [
+                    response([page("1", "Notebook")], "search-2"),
+                    response([page("2", "Note")]),
+                ]
+                self.client.blocks.children.list.side_effect = [
+                    response([block("first")], "blocks-2"),
+                    response([block("second")]),
+                ]
+                self.assertEqual(read_note("Note"), "first\nsecond")
+                self.assertEqual(
+                    self.client.blocks.children.list.call_args_list[1].kwargs["start_cursor"], "blocks-2"
+                )
+                self.assertTrue(all(call.kwargs["block_id"] == "2"
+                                    for call in self.client.blocks.children.list.call_args_list))
+
+    def test_append_finds_page_on_later_search_result(self):
+        for _, _, append_to_note in self.implementations():
+            with self.subTest(append_to_note=append_to_note):
+                self.client.reset_mock()
+                self.client.search.side_effect = [
+                    response([page("1", "Notebook")], "search-2"),
+                    response([page("2", "Note")]),
+                ]
+                self.assertEqual(append_to_note("Note", "new text"), "Successfully appended content to 'Note'.")
+                self.assertEqual(self.client.blocks.children.append.call_args.kwargs["block_id"], "2")
+
+
+if __name__ == "__main__":
+    unittest.main()

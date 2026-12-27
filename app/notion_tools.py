@@ -3,6 +3,7 @@ Token-aware Notion service functions.
 Accepts a notion_token per call, so multiple users can use the app independently.
 """
 from notion_client import Client
+from notion_client.helpers import iterate_paginated_api
 
 
 def get_page_title(page) -> str:
@@ -18,10 +19,11 @@ def get_page_title(page) -> str:
 
 def find_page_by_title(notion: Client, title: str):
     """Finds a page by its exact title."""
-    results = notion.search(
+    results = iterate_paginated_api(
+        notion.search,
         query=title,
         filter={"value": "page", "property": "object"}
-    ).get("results", [])
+    )
     for page in results:
         if get_page_title(page).strip().lower() == title.strip().lower():
             return page
@@ -31,9 +33,10 @@ def find_page_by_title(notion: Client, title: str):
 def list_notes(notion_token: str) -> list[str]:
     """Returns all Notion page titles accessible to the integration."""
     notion = Client(auth=notion_token)
-    results = notion.search(
+    results = iterate_paginated_api(
+        notion.search,
         filter={"value": "page", "property": "object"}
-    ).get("results", [])
+    )
     titles = []
     for page in results:
         title = get_page_title(page)
@@ -64,7 +67,7 @@ def read_note(notion_token: str, title: str) -> str | None:
     if not page:
         return None
     page_id = page["id"]
-    blocks = notion.blocks.children.list(block_id=page_id).get("results", [])
+    blocks = list(iterate_paginated_api(notion.blocks.children.list, block_id=page_id))
     content = extract_text_from_blocks(blocks)
     return content if content else "(Empty page)"
 

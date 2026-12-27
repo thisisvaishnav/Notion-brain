@@ -8,6 +8,7 @@ from notion_client import Client
 from notion_client.helpers import iterate_paginated_api
 
 from app.notion_blocks import iter_note_blocks
+from app.notion_pages import find_unique_page_by_title
 
 
 def get_page_title(page) -> str:
@@ -22,16 +23,8 @@ def get_page_title(page) -> str:
 
 
 def find_page_by_title(notion: Client, title: str):
-    """Finds a page by its exact title."""
-    results = iterate_paginated_api(
-        notion.search,
-        query=title,
-        filter={"value": "page", "property": "object"}
-    )
-    for page in results:
-        if get_page_title(page).strip().lower() == title.strip().lower():
-            return page
-    return None
+    """Find an unambiguous exact title match."""
+    return find_unique_page_by_title(notion, title, get_page_title)
 
 
 def list_notes(notion_token: str) -> list[str]:

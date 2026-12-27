@@ -8,6 +8,9 @@ from app import notion_tools
 with patch.dict(os.environ, {"NOTION_API_KEY": "test-token"}), patch("notion_client.Client"):
     import notion_service
 
+import server
+from app.main import run_tool
+
 
 def page(page_id, title):
     return {
@@ -104,6 +107,48 @@ class NotionPaginationTests(unittest.TestCase):
                     [call.kwargs["block_id"] for call in self.client.blocks.children.list.call_args_list],
                     ["note", "parent-id", "child-id", "parent-id", "note"],
                 )
+
+    def test_read_refuses_duplicate_title_on_later_search_page(self):
+        for _, read_note, _ in self.implementations():
+            with self.subTest(read_note=read_note):
+                self.client.reset_mock()
+                self.client.search.side_effect = [
+                    response([page("1", "Note")], "search-2"),
+                    response([page("2", "note")]),
+                ]
+                with self.assertRaisesRegex(ValueError, "Multiple Notion pages"):
+                    read_note("Note")
+                self.client.blocks.children.list.assert_not_called()
+
+    def test_append_refuses_duplicate_title_without_modifying_either_page(self):
+        for _, _, append_to_note in self.implementations():
+            with self.subTest(append_to_note=append_to_note):
+                self.client.reset_mock()
+                self.client.search.side_effect = [
+                    response([page("1", "Note")], "search-2"),
+                    response([page("2", "Note")]),
+                ]
+                with self.assertRaisesRegex(ValueError, "Multiple Notion pages"):
+                    append_to_note("Note", "new text")
+                self.client.blocks.children.append.assert_not_called()
+
+    def test_web_tool_reports_ambiguous_title_without_writing(self):
+        self.client.search.side_effect = [response([page("1", "Note"), page("2", "Note")])]
+        result = run_tool("append_to_note", {"title": "Note", "text": "new text"}, "test-token")
+        self.assertIn("Multiple Notion pages", result)
+        self.client.blocks.children.append.assert_not_called()
+
+    def test_mcp_reports_missing_note_without_claiming_success(self):
+        self.client.search.side_effect = [response([])]
+        result = server.append_to_note_tool("missing", "new text")
+        self.assertIn("not found", result)
+        self.client.blocks.children.append.assert_not_called()
+
+    def test_mcp_reports_ambiguous_title_without_writing(self):
+        self.client.search.side_effect = [response([page("1", "Note"), page("2", "Note")])]
+        result = server.append_to_note_tool("Note", "new text")
+        self.assertIn("Multiple Notion pages", result)
+        self.client.blocks.children.append.assert_not_called()
 
     def test_append_finds_page_on_later_search_result(self):
         for _, _, append_to_note in self.implementations():

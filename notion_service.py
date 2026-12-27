@@ -4,6 +4,7 @@ from notion_client import Client
 from notion_client.helpers import iterate_paginated_api
 
 from app.notion_blocks import iter_note_blocks
+from app.notion_pages import find_unique_page_by_title
 
 load_dotenv()  # Loads variables from .env file automatically
 
@@ -26,17 +27,9 @@ def get_page_title(page):
     return "Untitled"
 
 def find_page_by_title(title: str):
-    """Finds a page ID by its title among exactly matching pages shared with the integration."""
-    results = iterate_paginated_api(
-        notion.search,
-        query=title,
-        filter={"value": "page", "property": "object"}
-    )
-    
-    for page in results:
-        if get_page_title(page).strip().lower() == title.strip().lower():
-            return page
-    return None
+    """Find an unambiguous exact title match."""
+    return find_unique_page_by_title(notion, title, get_page_title)
+
 
 def list_notes():
     """Returns a list of titles for all pages the integration has access to."""

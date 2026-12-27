@@ -1,6 +1,8 @@
-mcp
+mcp>=1.30,<2
 notion-client
 fastapi
 uvicorn[standard]
 anthropic
 python-dotenv
+openai
+google-genai

@@ -3,6 +3,8 @@ from dotenv import load_dotenv
 from notion_client import Client
 from notion_client.helpers import iterate_paginated_api
 
+from app.notion_blocks import iter_note_blocks
+
 load_dotenv()  # Loads variables from .env file automatically
 
 # Initialize the Notion Client with the API key from environment variables
@@ -77,7 +79,7 @@ def read_note(title: str):
     page_id = page["id"]
     
     # We need to fetch the blocks (children) of the page
-    blocks = list(iterate_paginated_api(notion.blocks.children.list, block_id=page_id))
+    blocks = iter_note_blocks(notion, page_id)
     
     content = extract_text_from_blocks(blocks)
     return content if content else "(Empty Note)"
